@@ -102,6 +102,25 @@ const fasesCapitulo3 = ["signal-1", "signal-2", "signal-3"];
 const fasesCapitulo4 = ["hospital-file", "police-file", "gas-record"];
 const fasesCapitulo5 = ["cave-entry", "cave-valve", "cave-daniel"];
 const fasesPosterioresARadio = ["find-card", "industrial-fuses", "generator", "station-transmitter", ...fasesCapitulo3, ...fasesCapitulo4, ...fasesCapitulo5, "final-panel", "epilogue"];
+const recogiblesPorFase = {
+  "note-1": ["note-1"],
+  "note-2": ["note-2"],
+  "note-4": ["note-4"],
+  "radio-fuse": ["fuse-lodge"],
+  "find-card": ["station-card"],
+  generator: ["station-generator"],
+  "station-transmitter": ["station-transmitter"],
+  "signal-1": ["signal-1"],
+  "signal-2": ["signal-2"],
+  "signal-3": ["signal-3"],
+  "hospital-file": ["hospital-file"],
+  "police-file": ["police-file"],
+  "gas-record": ["gas-record"],
+  "cave-entry": ["cave-entry"],
+  "cave-valve": ["cave-valve"],
+  "cave-daniel": ["daniel-cave"],
+  "final-panel": ["final-panel"],
+};
 state.chapter2 ||= fasesPosterioresARadio.includes(state.mission.phase);
 state.chapter3 ||= fasesCapitulo3.includes(state.mission.phase) || fasesCapitulo4.includes(state.mission.phase) || fasesCapitulo5.includes(state.mission.phase) || ["final-panel", "epilogue"].includes(state.mission.phase);
 state.chapter4 ||= fasesCapitulo4.includes(state.mission.phase) || fasesCapitulo5.includes(state.mission.phase) || ["final-panel", "epilogue"].includes(state.mission.phase);
@@ -122,6 +141,12 @@ function sincronizarMisionNotas() {
 // Restaura objetos de misión que se perdieron en guardados anteriores.
 function repararObjetosMision() {
   let reparado = false;
+  const idsObjetivo = recogiblesPorFase[state.mission.phase] || [];
+  const idOculto = idsObjetivo.find((id) => state.collected.includes(id));
+  if (idOculto) {
+    state.collected = state.collected.filter((id) => id !== idOculto);
+    reparado = true;
+  }
   // A signal phase always needs its transmitter, even in an inconsistent save.
   if (fasesCapitulo3.includes(state.mission.phase) && state.collected.includes(state.mission.phase)) {
     state.collected = state.collected.filter((id) => id !== state.mission.phase);
@@ -198,6 +223,7 @@ let minijuegoTrampa = null;
 let visionNocturnaActiva = false;
 let linternaAntesDeVision = false;
 let fovAntesDeVision = null;
+let proximaSincronizacionObjetivo = 0;
 const teclasPulsadas = new Set();
 const entradaTactil = {
   forward: 0,
@@ -321,6 +347,16 @@ function actualizarObjetosCapitulo() {
         recogible.metadata.luzObjetivo?.setEnabled(disponible);
       });
   actualizarBalizasSenal();
+}
+// Mantiene visible el objetivo actual incluso si un estado previo lo deshabilitó.
+function sincronizarObjetivoActivo() {
+  const idsObjetivo = recogiblesPorFase[state.mission.phase] || [];
+  mundo.pickups
+    .filter((recogible) => idsObjetivo.includes(recogible.metadata.id) && !state.collected.includes(recogible.metadata.id))
+    .forEach((recogible) => {
+      recogible.setEnabled(true);
+      recogible.metadata.luzObjetivo?.setEnabled(true);
+    });
 }
 function actualizarBalizasSenal() {
   mundo.signalBeacons.forEach((baliza) => {
@@ -456,6 +492,7 @@ function cantidadNotas() {
 function actualizarObjetivo() {
   document.querySelector("#objective").textContent =
     obtenerObjetivo(state.mission.phase, state);
+  sincronizarObjetivoActivo();
 }
 // Muestra el porcentaje actual de batería.
 function actualizarBateria() {
@@ -1181,9 +1218,10 @@ async function activarAudio() {
 }
 // Da una respuesta inequívoca a la radio antes de trasladar al jugador a la estación.
 function reproducirTransmisionRadio() {
-  reproducirRuido(0.7, 0.09, 1600);
-  reproducirTono("effects", 360, 0.22, 0.09);
-  window.setTimeout(() => reproducirTono("effects", 620, 0.32, 0.1), 250);
+  reproducirRuido(1.8, 0.16, 1600);
+  reproducirTono("effects", 360, 0.42, 0.16);
+  window.setTimeout(() => reproducirTono("effects", 620, 0.52, 0.18), 450);
+  window.setTimeout(() => reproducirTono("effects", 470, 0.36, 0.14), 1050);
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const transmision = new SpeechSynthesisUtterance(
@@ -1898,6 +1936,10 @@ escena.onBeforeRenderObservable.add(() => {
      if (hambreCritica) controles.run = false;
      if (!notaAbierta && !escapo && !atrapado) actualizarJugador(jugador, controles, delta, mundo);
     actualizarLinterna();
+    if (performance.now() >= proximaSincronizacionObjetivo) {
+      proximaSincronizacionObjetivo = performance.now() + 1000;
+      sincronizarObjetivoActivo();
+    }
     if (
       Math.abs(jugador.camera.position.x) > 224 ||
       Math.abs(jugador.camera.position.z) > 224
