@@ -790,9 +790,7 @@ function interactuar() {
     state.mission.phase = "find-card";
     renderizarInventario(state);
     guardarPartida(state);
-    mundo.pickups
-      .filter((recogible) => recogible.metadata.chapter === 2)
-      .forEach((recogible) => recogible.setEnabled(true));
+    actualizarObjetosCapitulo();
     jugador.camera.position.set(
       mundo.stationPoint.x,
       mundo.stationPoint.y + 1.7,
