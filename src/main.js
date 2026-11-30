@@ -778,7 +778,7 @@ function actualizarMinimapa() {
   });
 }
 // Gestiona la progresión de misiones y los objetos recogibles.
-function interactuar() {
+async function interactuar() {
   if (pausado) return;
   if (notaAbierta) return;
   if (cercaSalida) {
@@ -798,9 +798,13 @@ function interactuar() {
     );
     jugador.camera.rotation.set(0, Math.PI, 0);
     actualizarObjetivo();
-    activarAudio();
-    reproducirTono("effects", 680, 0.24, 0.08);
-    mostrarAviso("La radio responde. Capítulo II: entra en la estación de bombeo.");
+    await activarAudio();
+    reproducirTransmisionRadio();
+    mostrarNota(
+      "La radio cobra vida entre estática. Daniel dejó una transmisión grabada: la estación de bombeo sigue recibiendo energía de emergencia. Allí encontrarás una tarjeta de seguridad para abrir el panel de generadores.",
+      "TRANSMISIÓN DE EMERGENCIA",
+    );
+    mostrarAviso("Señal recibida. Capítulo II desbloqueado.");
     return;
   }
   if (
@@ -1142,11 +1146,11 @@ function estadoEntrada() {
   };
 }
 // Inicializa el contexto y las fuentes de audio ambiental.
-function activarAudio() {
+async function activarAudio() {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   if (!AudioContext) return;
   contextoAudio ||= new AudioContext();
-  if (!pausado) contextoAudio.resume().catch(() => {});
+  if (!pausado) await contextoAudio.resume().catch(() => {});
   if (!gananciaPrincipal) {
     gananciaPrincipal = contextoAudio.createGain();
      gananciaPrincipal.gain.value = pausado ? 0 : state.settings.audio.master;
@@ -1174,6 +1178,20 @@ function activarAudio() {
      agua.connect(gananciaAgua).connect(gananciasAudio.ambient);
     agua.start();
   }
+}
+// Da una respuesta inequívoca a la radio antes de trasladar al jugador a la estación.
+function reproducirTransmisionRadio() {
+  reproducirRuido(0.7, 0.09, 1600);
+  reproducirTono("effects", 360, 0.22, 0.09);
+  window.setTimeout(() => reproducirTono("effects", 620, 0.32, 0.1), 250);
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const transmision = new SpeechSynthesisUtterance(
+    "Transmisión de Daniel. La estación de bombeo mantiene una señal de emergencia. Busca la tarjeta de seguridad y restablece los generadores.",
+  );
+  transmision.lang = "es-ES";
+  transmision.rate = 0.92;
+  window.speechSynthesis.speak(transmision);
 }
 // Punto único para tonos UI, interacción y señales; no depende de archivos externos.
 function reproducirTono(categoria, frecuencia, duracion, volumen) {
